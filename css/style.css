@@ -480,6 +480,22 @@ p {
   gap: 1.75rem;
 }
 
+.blog-status,
+.blog-empty {
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+a.blog-card {
+  display: block;
+  text-decoration: none;
+  color: inherit;
+}
+
+.blog-excerpt p {
+  color: var(--text-muted);
+}
+
 .blog-card {
   background: var(--bg-card);
   border: 1px solid var(--border);

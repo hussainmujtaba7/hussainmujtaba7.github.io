@@ -22,6 +22,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;0,900;1,400&family=Lora:ital,wght@0,400;0,600;1,400&family=JetBrains+Mono:wght@400;600&display=swap" />
+  <link rel="preload" href="data/posts.json" as="fetch" crossorigin />
   <link rel="stylesheet" href="css/style.css" />
 </head>
 
@@ -53,9 +54,9 @@
     <div class="container" style="padding-bottom: 4rem;">
       <div class="retro-divider">Latest Posts</div>
 
-      <!-- Rendered dynamically by JavaScript from data/posts.json -->
+      <!-- Rendered by js/blog.js from data/posts.json -->
       <div id="blog-grid" class="blog-grid" role="list">
-        <p id="blog-loading" style="color:var(--text-muted); font-style:italic;">Loading posts…</p>
+        <p id="blog-loading" class="blog-status">Loading posts…</p>
       </div>
     </div>
   </main>
@@ -76,55 +77,8 @@
   </footer>
 
   <a href="#" id="scroll-top" class="scroll-top" aria-label="Scroll to top">↑</a>
-  <script src="js/main.js"></script>
-  <script>
-    // ── Load and render blog posts from data/posts.json ────────────
-    // To add a post: add an entry to data/posts.json AND a matching posts/<slug>/index.txt
-    // To remove: delete the entry and the post folder. No HTML to edit.
-    (function () {
-      const grid = document.getElementById('blog-grid');
-      const loading = document.getElementById('blog-loading');
-
-      fetch('data/posts.json')
-        .then(function (r) {
-          if (!r.ok) throw new Error('Could not load posts list');
-          return r.json();
-        })
-        .then(function (posts) {
-          loading.remove();
-          if (!posts.length) {
-            grid.innerHTML = '<p style="color:var(--text-muted);">No posts yet.</p>';
-            return;
-          }
-          posts.forEach(function (post) {
-            var card = document.createElement('a'); // Make the whole card a link!
-            card.className = 'blog-card';
-            card.href = 'post.html?slug=' + post.slug;
-            card.style.display = 'block';
-            card.style.textDecoration = 'none';
-            card.style.color = 'inherit';
-            card.setAttribute('role', 'listitem');
-            card.innerHTML =
-              '<div class="blog-card-header">' +
-              '<div class="blog-meta">' +
-              '<span class="blog-date">' + (post.date || '') + '</span>' +
-              (post.category ? '<span class="blog-category">' + post.category + '</span>' : '') +
-              '</div>' +
-              '<h2 class="blog-title">' + post.title + '</h2>' +
-              '</div>' +
-              '<div class="blog-excerpt"><p style="color:var(--text-muted);">' + (post.excerpt || '') + '</p></div>' +
-              '<div class="blog-card-footer">' +
-              '<span class="read-more-btn">Read More &rarr;</span>' +
-              (post.readtime ? '<span class="blog-date">~' + post.readtime + '</span>' : '') +
-              '</div>';
-            grid.appendChild(card);
-          });
-        })
-        .catch(function (err) {
-          loading.textContent = 'Could not load posts: ' + err.message + '. Make sure the site is served over HTTP (not opened as a local file).';
-        });
-    })();
-  </script>
+  <script defer src="js/main.js"></script>
+  <script defer src="js/blog.js"></script>
 </body>
 
 </html>
