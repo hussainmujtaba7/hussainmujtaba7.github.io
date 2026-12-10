@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description"
+    content="Blog by Mirza Mujtaba Hussain — articles on Adversarial Machine Learning, Energy-based Models, and AI research." />
+  <title>Blog — Mujtaba Hussain Mirza</title>
+  <meta name="theme-color" content="#28283E" />
+  <link rel="icon" type="image/png" href="assets/favicon.png" />
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
+  <link rel="canonical" href="https://hussainmujtaba7.github.io/blog.html" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Mujtaba Hussain Mirza" />
+  <meta property="og:title" content="Blog — Mujtaba Hussain Mirza" />
+  <meta property="og:description" content="Articles on adversarial machine learning, energy-based models, and AI research." />
+  <meta property="og:url" content="https://hussainmujtaba7.github.io/blog.html" />
+  <meta property="og:image" content="https://hussainmujtaba7.github.io/assets/mirza.png" />
+  <meta property="og:image:alt" content="Portrait of Mujtaba Hussain Mirza" />
+  <meta name="twitter:card" content="summary" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;0,900;1,400&family=Lora:ital,wght@0,400;0,600;1,400&family=JetBrains+Mono:wght@400;600&display=swap" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+
+<body>
+
+
+  <a class="skip-link" href="#main">Skip to content</a>
+  <!-- ── Page Header (Combined Nav & Title) ─────────────── -->
+  <header class="page-header">
+    <div class="page-header-inner">
+      <div class="page-header-nav">
+        <ul class="nav-links">
+          <li>
+            <a href="index.html" class="nav-home">
+              <img src="assets/logo.png" alt="Website Logo" class="nav-logo" />
+              Home
+            </a>
+          </li>
+          <li><a href="blog.html" class="active">Blog</a></li>
+        </ul>
+      </div>
+      <h1>Blog</h1>
+      <p>Essays &amp; Explainers on AI Research</p>
+    </div>
+  </header>
+
+  <!-- ── Main Content ───────────────────────────────────── -->
+  <main id="main">
+    <div class="container" style="padding-bottom: 4rem;">
+      <div class="retro-divider">Latest Posts</div>
+
+      <!-- Rendered dynamically by JavaScript from data/posts.json -->
+      <div id="blog-grid" class="blog-grid" role="list">
+        <p id="blog-loading" style="color:var(--text-muted); font-style:italic;">Loading posts…</p>
+      </div>
+    </div>
+  </main>
+
+  <!-- ── Footer ─────────────────────────────────────────── -->
+  <footer class="site-footer" role="contentinfo">
+    <div class="footer-inner">
+      <div>
+        <p class="footer-name">Mujtaba Hussain Mirza</p>
+        <p class="footer-copy">PhD Student · Sapienza University of Rome</p>
+      </div>
+      <ul class="footer-links">
+        <li><a href="index.html">Home</a></li>
+        <li><a href="blog.html">Blog</a></li>
+      </ul>
+    </div>
+    <div class="footer-credit">From --- <img src="assets/logo.png" alt="Website Logo"></div>
+  </footer>
+
+  <a href="#" id="scroll-top" class="scroll-top" aria-label="Scroll to top">↑</a>
+  <script src="js/main.js"></script>
+  <script>
+    // ── Load and render blog posts from data/posts.json ────────────
+    // To add a post: add an entry to data/posts.json AND a matching posts/<slug>/index.txt
+    // To remove: delete the entry and the post folder. No HTML to edit.
+    (function () {
+      const grid = document.getElementById('blog-grid');
+      const loading = document.getElementById('blog-loading');
+
+      fetch('data/posts.json')
+        .then(function (r) {
+          if (!r.ok) throw new Error('Could not load posts list');
+          return r.json();
+        })
+        .then(function (posts) {
+          loading.remove();
+          if (!posts.length) {
+            grid.innerHTML = '<p style="color:var(--text-muted);">No posts yet.</p>';
+            return;
+          }
+          posts.forEach(function (post) {
+            var card = document.createElement('a'); // Make the whole card a link!
+            card.className = 'blog-card';
+            card.href = 'post.html?slug=' + post.slug;
+            card.style.display = 'block';
+            card.style.textDecoration = 'none';
+            card.style.color = 'inherit';
+            card.setAttribute('role', 'listitem');
+            card.innerHTML =
+              '<div class="blog-card-header">' +
+              '<div class="blog-meta">' +
+              '<span class="blog-date">' + (post.date || '') + '</span>' +
+              (post.category ? '<span class="blog-category">' + post.category + '</span>' : '') +
+              '</div>' +
+              '<h2 class="blog-title">' + post.title + '</h2>' +
+              '</div>' +
+              '<div class="blog-excerpt"><p style="color:var(--text-muted);">' + (post.excerpt || '') + '</p></div>' +
+              '<div class="blog-card-footer">' +
+              '<span class="read-more-btn">Read More &rarr;</span>' +
+              (post.readtime ? '<span class="blog-date">~' + post.readtime + '</span>' : '') +
+              '</div>';
+            grid.appendChild(card);
+          });
+        })
+        .catch(function (err) {
+          loading.textContent = 'Could not load posts: ' + err.message + '. Make sure the site is served over HTTP (not opened as a local file).';
+        });
+    })();
+  </script>
+</body>
+
+</html>

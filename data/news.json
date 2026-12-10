@@ -1,0 +1,25 @@
+[
+  {
+    "date": "2026",
+    "text": "Co-organizing the Workshop and Challenge on Unlearning and Model Editing (U&ME) at ECCV 2026."
+  },
+  {
+    "date": "2026",
+    "text": "Paper at CVPR 2026: a provable energy-guided test-time defense for large vision-language models."
+  },
+  {
+    "date": "2026",
+    "text": "Paper at ICLR 2026: Why Adversarially Train Diffusion Models?",
+    "link": "https://openreview.net/pdf?id=lL6htAaolp"
+  },
+  {
+    "date": "May 2025",
+    "text": "Preprint on arXiv: Understanding Adversarial Training with Energy-based Models.",
+    "link": "https://arxiv.org/abs/2505.22486"
+  },
+  {
+    "date": "2024",
+    "text": "Paper at ECCV 2024: Shedding More Light on Robust Classifiers Under the Lens of Energy-Based Models.",
+    "link": "https://arxiv.org/pdf/2407.06315"
+  }
+]
