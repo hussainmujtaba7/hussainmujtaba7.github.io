@@ -14,6 +14,13 @@ A post is one file: posts/<slug>/index.txt, with front-matter at the top:
     readtime: "Optional. Defaults to words / 200."
     draft: true            <- remove this line to publish
     ---
+
+Several posts can form one series. Give each the same `series` name and its own `part`
+number (0 = overview). The blog page then shows the series as ONE card with its parts
+listed inside it, and each post gets automatic "series" navigation:
+
+    series: "Robust Classifiers as Energy-Based Models"
+    part: "1"
 """
 import json
 import re
@@ -104,6 +111,50 @@ def auto_excerpt(body, limit=220):
     return ""
 
 
+def minutes(text):
+    m = re.search(r"\d+", text or "")
+    return int(m[0]) if m else 0
+
+
+def part_label(part):
+    return "Overview" if str(part) == "0" else f"Part {part}"
+
+
+def part_order(post):
+    m = re.search(r"\d+", post["part"] or "")
+    return int(m[0]) if m else 999
+
+
+def group(posts, problems):
+    """Turn posts that share a `series` into one entry that lists its parts."""
+    result, series = [], {}
+    for post in posts:
+        name = post.pop("series")
+        if not name:
+            post.pop("part")
+            result.append(post)
+        else:
+            series.setdefault(name, []).append(post)
+    for name, parts in series.items():
+        parts.sort(key=lambda p: (part_order(p), p["slug"]))
+        numbers = [p["part"] for p in parts]
+        if "" in numbers or len(set(numbers)) != len(numbers):
+            problems.append(f"series '{name}': every post needs its own `part` number")
+        first = parts[0]
+        result.append({
+            "series": name,
+            "slug": first["slug"],
+            "title": name,
+            "date": max((p["date"] for p in parts), key=sort_key),
+            "category": first["category"] or "Series",
+            "readtime": f"{sum(minutes(p['readtime']) for p in parts)} min read",
+            "excerpt": first["excerpt"],
+            "parts": [{"slug": p["slug"], "label": part_label(p["part"]), "title": p["title"],
+                       "readtime": p["readtime"]} for p in parts],
+        })
+    return result
+
+
 def build():
     entries, problems = [], []
     for path in sorted(POSTS.glob("*/index.txt")):
@@ -126,21 +177,25 @@ def build():
             "category": fm.get("category", ""),
             "readtime": fm.get("readtime") or f"{max(1, round(words / 200))} min read",
             "excerpt": fm.get("excerpt") or auto_excerpt(body),
+            "series": fm.get("series", ""),
+            "part": fm.get("part", ""),
         })
         print(f"  publish  {slug}")
+    flat = list(entries)
+    entries = group(entries, problems)
     entries.sort(key=lambda e: sort_key(e["date"]), reverse=True)
 
     (ROOT / "data").mkdir(exist_ok=True)
     (ROOT / "data" / "posts.json").write_text(
         json.dumps(entries, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
-    urls = [f"{SITE}/", f"{SITE}/blog.html"] + [f"{SITE}/post.html?slug={e['slug']}" for e in entries]
+    urls = [f"{SITE}/", f"{SITE}/blog.html"] + [f"{SITE}/post.html?slug={e['slug']}" for e in flat]
     sitemap = ('<?xml version="1.0" encoding="UTF-8"?>\n'
                '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
                + "".join(f"  <url><loc>{u}</loc></url>\n" for u in urls) + "</urlset>\n")
     (ROOT / "sitemap.xml").write_text(sitemap, encoding="utf-8")
 
-    print(f"\n{len(entries)} post(s) published -> data/posts.json, sitemap.xml")
+    print(f"\n{len(flat)} post(s) published ({len(entries)} on the blog page) -> data/posts.json, sitemap.xml")
     for p in problems:
         print("  WARNING:", p)
     return 1 if problems else 0

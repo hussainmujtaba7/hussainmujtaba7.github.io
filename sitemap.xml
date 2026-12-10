@@ -2,5 +2,8 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://hussainmujtaba7.github.io/</loc></url>
   <url><loc>https://hussainmujtaba7.github.io/blog.html</loc></url>
+  <url><loc>https://hussainmujtaba7.github.io/post.html?slug=robust-classifiers-as-energy-based-models</loc></url>
+  <url><loc>https://hussainmujtaba7.github.io/post.html?slug=shedding-more-light-on-robust-classifiers</loc></url>
   <url><loc>https://hussainmujtaba7.github.io/post.html?slug=understanding-adversarial-training</loc></url>
+  <url><loc>https://hussainmujtaba7.github.io/post.html?slug=vlm-energy-guided-test-time-defense</loc></url>
 </urlset>

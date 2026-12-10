@@ -1,106 +1,112 @@
 ---
 title: "Understanding Adversarial Training with Energy-based Models"
-date: "May 2025"
-category: "Explainer"
+date: "December 2026"
+category: "Research"
+series: "Robust Classifiers as Energy-Based Models"
+part: "2"
 readtime: "5 min read"
-excerpt: "Adversarial training is one of the most effective defenses against adversarial examples, but it often suffers from overfitting, making stable training challenging. In this post, we will explore this phenomenon through the lens of energy-based models."
+excerpt: "Adversarial training is one of the most effective defenses against adversarial examples, but it often suffers from overfitting, making stable training challenging. In this post, we explore both kinds of overfitting through the lens of energy-based models and fix them with a simple regularizer."
 ---
 
-## 🔍 What Are Adversarial Examples?
+## 🎯 The Question
 
-![](example.png)
-<small>[Credit: https://savan77.github.io/blog/imagenet_adv_examples.html]</small>
+Adversarial training is one of the most effective defenses against adversarial examples, but it often suffers from **overfitting**, which makes stable training hard. In [Part 1](post.html?slug=shedding-more-light-on-robust-classifiers) we saw that robust overfitting shows up as clean and adversarial energies drifting apart. Here we ask two follow-up questions: does the **other** kind of overfitting leave a mark in the energy too, and can we fix both by **controlling the energy directly** during training?
 
-Adversarial examples are inputs that have been slightly modified to fool a model into making a wrong prediction, even though the change is imperceptible to humans.
+**Energy recap.** A classifier $f_\theta$ defines a marginal energy $E_\theta(x) = -\log\sum_k e^{f_\theta(x)[k]}$ and a joint energy $E_\theta(x,y) = -f_\theta(x)[y]$. Lower energy means more plausible to the model, and the cross-entropy loss is their gap. The [overview](post.html?slug=robust-classifiers-as-energy-based-models) explains this in two minutes.
 
-Given an input image, we generate an adversarial example by adding a small perturbation to the image:
+$$L_{\text{CE}}(x, y) = E_\theta(x, y) - E_\theta(x)$$
 
-$$x^* = x + \delta \text{, where }\delta \text{ is constrained by some maximum norm, } \|\delta\| \leq \epsilon$$
-
-## 🛡️ What Is Adversarial Training?
-
-Adversarial training aims to make the model robust by **training it on adversarial examples** instead of just clean inputs. This is written as a min-max problem:
-
-$$\min_{\theta} \mathbb{E}_{(x, y) \sim \mathcal{D}} \left[ \max_{\|\delta\| \leq \epsilon} L(f_\theta(x + \delta), y) \right]$$
-
-**Single-step Adversarial Training** involves generating adversarial examples using Fast Gradient Signed Method (FGSM) , taking a single, fast gradient ascent step for each input. **Multi-step Adversarial Training** generates adversarial examples using Projected Gradient Descent (PGD) which iteratively applying small gradient ascent steps, allowing for more potent perturbations, but very slow to train.
-
-## 🧨 Overfitting in Robust Models
-
-Even though adversarial training improves robustness, it can suffer from :
-
----
+## 🧨 Two Ways Adversarial Training Overfits
 
 ### 🧨 Catastrophic Overfitting (CO)
 
-This behaviour is typically observed in **single-step adversarial training**. Early in training, the model remains robust to both strong attacks like PGD and weaker ones like FGSM. However, once **Catastrophic Overfitting (CO)** sets in, the model quickly begins to **perform perfectly against FGSM**, while **failing dramatically against stronger attacks like PGD**—often within just a few epochs.
+This behaviour is typically observed in **single-step adversarial training** (FGSM-based). Early in training, the model remains robust to both strong attacks like PGD and weaker ones like FGSM. However, once **Catastrophic Overfitting (CO)** sets in, the model quickly begins to **perform perfectly against FGSM**, while **failing dramatically against stronger attacks like PGD**, often within just a few epochs.
 
-### 🚨Robust Overfitting (RO)
+### 🚨 Robust Overfitting (RO)
 
-This typically occurs in **multi-step adversarial training**: the model becomes increasingly robust on the **training set**, but fails to **generalise to unseen adversarial examples**, as shown by a **drop in robust accuracy on the test set**.
+This typically occurs in **multi-step adversarial training** (PGD-based): the model becomes increasingly robust on the **training set**, but fails to **generalise to unseen adversarial examples**, as shown by a **drop in robust accuracy on the test set** late in training.
 
-## 🧠 Energy-Based Models: What Are They?
+## ⚡ Delta Energy: One Signal for Both
 
-**Energy-Based Models (EBMs)**, also known as non-normalised probabilistic models, define a probability density or mass function up to an unknown normalising constant. Instead of directly assigning probabilities to inputs, EBMs assign a scalar value called **"energy"** to each input. A **lower energy** indicates a higher likelihood or plausibility for that input, while **higher energy** signifies a lower likelihood or implausibility. The model learns by shaping this energy landscape such that real data points reside in low-energy regions and implausible inputs are pushed to high-energy regions.
+For every training sample we measure how much its energies change when it is attacked. We call this the **delta energy**, for both the marginal and the joint energy:
 
-Mathematically:
+$$\Delta E_\theta(x) = E_\theta(x) - E_\theta(x^*), \qquad \Delta E_\theta(x, y) = E_\theta(x, y) - E_\theta(x^*, y)$$
 
-$$p_f(x) = \frac{e^{-E_f(x)}}{\text{Z}}, \text{ where } E_f(x) \text{ is the energy function.}$$
+Tracking $\Delta E_\theta(x)$ over training reveals both failures. When **CO** happens, it **shoots up**: adversarial images suddenly get much lower energy than their clean versions. When **RO** happens in standard AT (SAT), it **drops**. In TRADES, which does not overfit, it stays close to zero.
 
-The normalising constant **(Z)** is intractable, meaning it's computationally infeasible to calculate exactly. In simple terms: EBMs say, “**A sample is more likely if it has lower energy and vice versa.**”
+![](overfitting.png)
 
-## ⚡ Interpreting a Classifier as an EBM
+> Delta energy on the training set (green, right axis) and robust test error (blue, left axis) on CIFAR-10 and CIFAR-100. The shaded region ends where overfitting starts. (a) Single-step training (RS-FGSM): the delta energy jumps exactly when CO sets in. (b) Multi-step training: in SAT the delta energy drops as RO appears, while in TRADES it stays flat.
 
-![](jem.png)
-<small>[Credit: https://wgrathwohl.github.io/JEM/]</small>
+## 🔍 A Closer Look, Sample by Sample
 
+To see what happens to individual samples, we draw each one as an arrow in the plane of its two energies: the arrow starts at the clean sample and points to its adversarial version.
 
-Any classifier can be viewed as an energy-based model, where the energy values can be derived directly from its output logits. For a sample **𝑥** with the groud-truth label, ***y*** , the marginal energy is defined :
-
-$$E_f(x) = -\log \sum_k \exp(f_\theta(x)[k]) \text{, and joint energy as: } E_f(x, y) = -f_\theta(x)[y]$$
-
-This also gives a new interpretation of the cross-entropy loss:
-
-$$L_{\text{CE}}(x, y) = E_f(x, y) - E_f(x)$$
-
-## ⚡ Relation Between overfitting in AT and Energy
-
-When tracking the energy values of a real sample **𝑥** and its adversarial counterpart **𝑥\*** during Adversarial Training (AT), an interesting pattern emerges. In **multi-step AT**, a similar phenomenon occurs toward the end of training when **Robust Overfitting (RO)** appears. Some examples also begin to show an abnormal increase in energy difference between **𝑥** and **𝑥\***, though this increase is **less extreme** than in the CO case.
+In **multi-step AT**, toward the end of training when **RO** appears, some examples begin to show an abnormally large energy difference between $x$ and $x^*$.
 
 ![](quiver.png)
 
-> The above quiver plot visualises a random subset, showing how the energy values change from original clean samples to their adversarial versions. Each arrow starts at the energy levels of a clean sample and points to the energy levels of its adversarial counterpart. The arrow’s are scaled to make them easier to see, and their colours show how big the energy shift is — basically, how much the adversarial example “moves” the energy compared to the original. The dashed black line represents where the two energy values are equal, zero cross-entropy loss for the sample.
+> Each arrow starts at the energy levels of a clean sample and points to the energy levels of its adversarial counterpart (SAT, CIFAR-10, a random subset). The arrows are scaled to make them easier to see, and their colours show how big the energy shift is, basically how much the adversarial example "moves" the energy compared to the original. The dashed black line marks where the two energies are equal, i.e. zero cross-entropy loss.
 
-In **single-step AT**, as soon as **Catastrophic Overfitting (CO)** sets in, certain samples begin to exhibit a **drastically larger energy difference** compared to the rest. Upon further analysis, these samples are identified as **abnormal adversarial examples (AAE)** — unlike typical cases, adding perturbations to these samples during training **decreases their loss**, rather than increasing it.
+In **single-step AT**, the change is far more extreme. As soon as **CO** sets in, certain samples begin to exhibit a **drastically larger energy difference** than the rest. These are **abnormal adversarial examples (AAEs)**: unlike typical cases, adding the perturbation to these samples during training **decreases their loss** instead of increasing it.
 
 ![](quiveraae.png)
 
-> The above quiver plot visualises how the energy values change from original clean samples to their adversarial versions ***for only abnormal adversarial examples (AAEs)***. Each arrow starts at the energy levels of a clean sample and points to the energy levels of its adversarial counterpart. The arrow’s colour intensity show how big the energy shift is — basically, how much the adversarial example “moves” the energy compared to the original. The dashed black line represents where the two energy values are equal, meaning zero cross-entropy loss for the sample.
+> The same view **for abnormal adversarial examples (AAEs) only**, at the epochs just before and after CO. The colour intensity shows how big the energy shift is. Once CO occurs, the arrows become long and scattered.
 
-## 🛠️ Fixing Overfitting with Delta Energy Regularisation (DER)
+Two details matter here. First, AAEs are a **symptom** of CO rather than its cause. Second, it is not the **number** of AAEs that signals CO, as previously believed, but the AAEs with **high loss and high energy**.
 
-To mitigate overfitting, it's important to maintain a small energy gap between clean inputs **𝑥** and their adversarial counterparts **𝑥\*** . The DER regulariser enforces this by:
+## 🛠️ Fixing Overfitting with the Delta Energy Regularizer (DER)
 
-$$L_{\Delta E} = \max \left( \left\| [\Delta E_f(x), \Delta E_f(x, y)] \right\|_2 - \gamma, 0 \right)$$
+To mitigate overfitting, we keep the energy gap between clean inputs $x$ and their adversarial counterparts $x^*$ small, while still allowing a small tolerance $\gamma$:
 
-$$\text{where, } \Delta E_f(x) = E_f(x) - E_f(x^*) \text{, and, } \Delta E_f(x, y) = E_f(x, y) - E_f(x^*, y)$$
+$$L_{\Delta E} = \max \left( \left\| [\Delta E_\theta(x), \Delta E_\theta(x, y)] \right\|_2 - \gamma, 0 \right)$$
+
+For **multi-step** AT, where overfitting builds up gradually across all samples, the training loss becomes:
+
+$$L = L_{\text{CE}}(x^*, y) + \beta \cdot L_{\Delta E}, \quad \text{where } \beta \text{ is the regularization weight.}$$
+
+In **single-step** AT, where the anomaly is concentrated on AAEs, we apply DER only to them:
+
+$$L = L_{\text{CE}}(x^*, y) + \beta \cdot \mathbb{1}_{\text{AAE}} \cdot L_{\Delta E}$$
+
+**Why does this help?** Because of the energy recap above, the change in loss between a clean image and its adversarial version is exactly the difference of the two delta energies, $L_{\text{CE}}(x^*, y) - L_{\text{CE}}(x, y) = \Delta E_\theta(x) - \Delta E_\theta(x, y)$. In the revised version of the paper we use this to show that DER bounds how much the loss can change under attack:
+
+$$\big|L_{\text{CE}}(x^*, y) - L_{\text{CE}}(x, y)\big| \leq \sqrt{2}\,\gamma + \sqrt{2}\, L_{\Delta E}$$
+
+So DER is a form of **local smoothness**, expressed in energy space. Constraining both energies together matters: the loss alone can stay small even when both energies are badly distorted, as long as the distortions cancel out.
+
+## 📊 Results at a Glance
+
+**Multi-step AT** (ResNet-18, 200 epochs, AutoAttack, $\epsilon = 8/255$). A small gap between the best and the last checkpoint means no robust overfitting:
+
+| Method | CIFAR-10 best | CIFAR-10 last | CIFAR-100 best | CIFAR-100 last |
+|---|---|---|---|---|
+| SAT | 47.96 | 42.63 | 25.21 | 22.00 |
+| TRADES | 48.11 | 46.97 | 24.49 | 24.15 |
+| **DER-AT** | **48.35** | **47.56** | **26.29** | **26.30** |
+
+**Single-step AT** (WideResNet-34-10, AutoAttack, $\epsilon = 8/255$, last epoch). Adding DER to RS-FGSM turns a model that collapsed from CO into a robust one:
+
+| Method | CIFAR-10 | CIFAR-100 |
+|---|---|---|
+| RS-FGSM | 0.00 | 0.00 |
+| **RS-DER** | **43.31** | **22.23** |
+
+DER also helps at larger budgets: at $\epsilon = 32/255$ on CIFAR-10, N-FGSM collapses to 0% AutoAttack accuracy, while N-DER keeps 7.26%.
+
+## 💡 Takeaway
+
+- Both kinds of overfitting leave a **clear signature in the delta energy**: it shoots up with CO and falls with RO.
+- For CO, the warning sign is not how many abnormal examples there are, but **how high their loss and energy are**.
+- **Penalizing the delta energy (DER)** bounds the clean-to-adversarial change in loss and keeps both single-step and multi-step training stable.
 
 ---
 
-For **multi-step** AT, the training loss becomes :
+*This blog is based on the work from the following research papers:*
 
-$$L = L_{CE}(x^*) + \beta \cdot L_{\Delta E} \text{ , where } \beta \text{ is the regularization parameter.}$$
-
-In **single-step** AT, we apply the DER only to AAEs:
-
-$$L = L_{CE}(x^*) + \beta \cdot 1_{\text{AAE}} \cdot L_{\Delta E}$$
-
----
-
-*This blog is based on the work from following research papers:*
-
-> [Mirza Mujtaba Hussain et al. “Understanding Adversarial Training with Energy-based Models.” (2025).](https://arxiv.org/pdf/2505.22486)
-> 
+> [Mirza Mujtaba Hussain, et al. "**Understanding Adversarial Training with Energy-based Models.**" *arXiv preprint. 2025.*](https://arxiv.org/abs/2505.22486)
+>
 > [Mirza Mujtaba Hussain, et al. "**Shedding More Light on Robust Classifiers Under the Lens of Energy-Based Models.**" *European Conference on Computer Vision. 2024.*](https://arxiv.org/pdf/2407.06315)
-> 
-> [Beadini, Senad, and Iacopo Masi. "**Exploring the Connection between Robust and Generative Models**." *Ital-IA Convegno Nazionale CINI sull'Intelligenza Artificiale-Workshop on AI for Cybersecurity*. 2023.](https://arxiv.org/pdf/2304.04033)
+>
+> [Beadini, Senad, and Iacopo Masi. "**Exploring the Connection between Robust and Generative Models.**" *Ital-IA Convegno Nazionale CINI sull'Intelligenza Artificiale, Workshop on AI for Cybersecurity. 2023.*](https://arxiv.org/pdf/2304.04033)

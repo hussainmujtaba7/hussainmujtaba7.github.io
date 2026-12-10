@@ -1,0 +1,93 @@
+---
+title: "A Provable Energy-Guided Test-Time Defense for Vision-Language Models"
+date: "December 2026"
+category: "Research"
+series: "Robust Classifiers as Energy-Based Models"
+part: "3"
+readtime: "5 min read"
+excerpt: "Can we make CLIP and LLaVA harder to fool without retraining them? ET3 lowers the energy of the input image at test time, in just a couple of gradient steps, and comes with a proof that it recovers the correct class under reasonable assumptions."
+---
+
+## 🎯 The Question
+
+Parts [1](post.html?slug=shedding-more-light-on-robust-classifiers) and [2](post.html?slug=understanding-adversarial-training) used energy to understand and improve **training**. But adversarial training is expensive, and today's large vision-language models (LVLMs) such as LLaVA rely on the **CLIP vision encoder**, which tiny image perturbations can still fool. A wrong caption or a wrong answer to a visual question is only one attack away.
+
+So the last question of the series is: **can we use energy at test time, to defend a model without retraining it?**
+
+**Energy recap.** A classifier (or encoder) $f_\theta$ defines an energy from its logits, $E_\theta(x) = -\log\sum_k e^{f_\theta(x)[k]}$. Lower energy means the input looks more plausible to the model. The [overview](post.html?slug=robust-classifiers-as-energy-based-models) explains this in two minutes.
+
+## ⚡ The Idea: Lower the Energy of the Input
+
+Our defense, **ET3** (Energy-Guided Test-Time Transformation), is almost embarrassingly simple. Given a test image $x$, possibly attacked, we nudge it to **lower its energy**, staying inside a small $\ell_2$ ball of radius $\epsilon$ around it:
+
+$$x^{(t)} = \Pi_{\mathcal{B}_\epsilon(x)}\Big(x^{(t-1)} - \alpha\, \nabla_x E_\theta\big(x^{(t-1)}\big)\Big), \qquad x^{(0)} = x$$
+
+That is all. **No training, no extra generative model, no access to the label**, and only a couple of gradient steps (two by default, and even one helps).
+
+![](teaser.png)
+
+> Top: a robust classifier sees a green mamba ($x$), an attack turns it into a "zucchini" ($x^*$), and ET3 brings it back ($\tilde{x}$). The plot follows the logits along the way. Bottom: with ET3, LLaVA's captions and answers under attack become correct again, both with the standard CLIP encoder and with a robust one (FARE).
+
+What does the transformation actually do? It **does not remove the adversarial noise**, and it does not denoise or sharpen the image. Lowering the energy means raising the log-sum-exp of the logits, and on a robust model it is mostly the **true class** that gains. ET3 therefore **amplifies the features of the true class** until the attack no longer wins. In the example above, the snake's eye becomes more pronounced, a feature that the "zucchini" prediction does not have.
+
+## 🧩 From Classifiers to CLIP and LLaVA
+
+**Zero-shot classification with CLIP.** CLIP has no fixed classes, so we build the logits from image-text similarities. To compute the energy we use a large set of **proxy labels**, the ImageNet-21K class names in a prompt like *"The image is a {obj}"*, so ET3 does not need to know the classes of the task at hand.
+
+**Vision-language models.** For LLaVA we optimize the image **only through the CLIP vision encoder**. The language model is not touched and not even used in the optimization: the transformed image simply passes through the usual pipeline.
+
+![](pipeline.png)
+
+> ① ET3 adds a small perturbation $z$ to the image that lowers its energy with respect to ImageNet-21K proxy labels, which already gives robust zero-shot classification. ② The transformed image transfers to the LVLM through the visual encoder. Frozen parts are marked with ❄️.
+
+## 📐 Why It Works: A Provable Guarantee
+
+We also prove that ET3 works, for a binary classifier and under two assumptions:
+
+1. **Local linearity**: the classifier is approximately linear inside the $\epsilon$-ball around the input. Robust networks are known to behave this way.
+2. **Gradient ratio**: the energy gradient through the true-class logit is larger than the one through the wrong logit, by a ratio $C$.
+
+Under these assumptions, a single ET3 step with the right step size provably makes the transformed input **correctly classified**, whether it started clean or adversarial (for clean inputs the assumptions are even milder). The intuition: the attack lowers the true-class logit by moving against its large gradient, while ET3 moves along that same gradient and pulls the input back.
+
+![](theory.png)
+
+> Left: the attack moves $x$ to $x^*$ against the larger gradient; ET3 follows it and brings the input back to the correct side. Right: on 1000 ImageNet images and a robust classifier, most samples with gradient ratio $C > 1$ end up correctly classified after ET3 (logit margin above zero).
+
+## 📊 Results at a Glance
+
+**Zero-shot CLIP**, average robust accuracy over 14 datasets (AutoAttack, $\epsilon = 4/255$, attacker not aware of ET3), for robust CLIP ViT-L/14 encoders trained at $\epsilon_t$:
+
+| Encoder | Base | + ET3 |
+|---|---|---|
+| TeCoA, $\epsilon_t = 4/255$ | 32.85 | **40.93** |
+| FARE, $\epsilon_t = 4/255$ | 32.77 | **40.60** |
+| TeCoA, $\epsilon_t = 2/255$ | 27.66 | **38.64** |
+| FARE, $\epsilon_t = 2/255$ | 20.39 | **31.75** |
+
+Clean accuracy moves by less than half a point in every case.
+
+**LLaVA 1.5-7B**, average robust score over captioning (COCO, Flickr30k) and VQA (TextVQA, VQAv2), same attack setting:
+
+| Vision encoder | Base | + ET3 |
+|---|---|---|
+| Standard CLIP | 1.0 | **38.8** |
+| TeCoA, $\epsilon_t = 2/255$ | 19.4 | **35.5** |
+| FARE, $\epsilon_t = 4/255$ | 26.3 | **37.3** |
+
+Three more things worth knowing:
+
+- **Adaptive attacks.** When the attacker knows about ET3 and attacks through it, ET3 still improves the worst-case robust accuracy of a robust ImageNet ResNet-50 from 34.96% to 37.70%.
+- **It combines well.** Added on top of test-time prompt tuning (R-TPT), ET3 gives the best robustness among the test-time defenses we compared.
+- **It is cheap.** The single-step version adds as little as 2.3% to inference time.
+
+## 💡 Takeaway
+
+- **Lowering the input's energy** at test time is a training-free defense that works for classifiers, CLIP and LVLMs.
+- It works by **amplifying true-class features**, not by removing the attack, and under reasonable assumptions it **provably** recovers the correct class.
+- It completes the picture: the same energy that explains adversarial training (Part 1) and stabilizes it (Part 2) can also **defend a model at inference time**.
+
+---
+
+*This blog is based on the work from the following research paper:*
+
+> [Mirza Mujtaba Hussain, et al. "**A Provable Energy-Guided Test-Time Defense Boosting Adversarial Robustness of Large Vision-Language Models.**" *Conference on Computer Vision and Pattern Recognition. 2026.*](https://arxiv.org/abs/2603.26984) · [Code](https://github.com/OmnAI-Lab/Energy-Guided-Test-Time-Defense)

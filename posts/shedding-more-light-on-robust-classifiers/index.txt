@@ -1,0 +1,94 @@
+---
+title: "Shedding More Light on Robust Classifiers under the Lens of Energy-based Models"
+date: "December 2026"
+category: "Research"
+series: "Robust Classifiers as Energy-Based Models"
+part: "1"
+readtime: "5 min read"
+excerpt: "What does adversarial training actually do to a classifier? Reading the model as an energy-based model shows that attacks bend the energy landscape, robust models smooth it, and robust overfitting appears when natural and adversarial energies drift apart."
+---
+
+## 🎯 The Question
+
+Adversarial training works, but **why**? What does it change inside the model, and why does it start to overfit late in training? Instead of looking only at accuracy, we read the robust classifier as an energy-based model and watch how its energies move during attacks and during training.
+
+**Energy recap.** A classifier $f_\theta$ defines a marginal energy $E_\theta(x) = -\log\sum_k e^{f_\theta(x)[k]}$ and a joint energy $E_\theta(x,y) = -f_\theta(x)[y]$. Lower energy means more plausible to the model, and the cross-entropy loss is their gap. The [overview](post.html?slug=robust-classifiers-as-energy-based-models) explains this in two minutes.
+
+$$L_{\text{CE}}(x, y) = E_\theta(x, y) - E_\theta(x)$$
+
+## 🔍 Finding 1: Attacks Push the Energy in Opposite Directions
+
+The identity above tells us what an attack does. An **untargeted attack** like PGD maximizes the loss, so every step pushes the joint energy $E_\theta(x,y)$ **up** (the model loses confidence in the true class) and the marginal energy $E_\theta(x)$ **down**. Since $-\nabla_x E_\theta(x) = \nabla_x \log p_\theta(x)$, part of the attack literally follows the model's own score: the adversarial image ends up looking **more likely than the real one**, from the model's point of view.
+
+**Targeted attacks** do the opposite: they lower the joint energy of the target class and raise the marginal energy, producing points that look **out of distribution** to the model.
+
+![](attacks.png)
+
+> Distributions of (a) the marginal energy and (b) the joint energy for natural (blue) and adversarial (red) CIFAR-10 test images, on a non-robust model, for many attacks. Untargeted PGD shifts the marginal energy far to the left; targeted attacks (-T) move it to the right.
+
+## 📈 Finding 2: Training Has Three Phases, and Overfitting Lives in the Third
+
+Next we tracked, for every training sample, the **delta energy** $\Delta E_\theta(x) = E_\theta(x) - E_\theta(x^*)$ between a clean image and its adversarial version. With standard adversarial training (SAT), training splits into **three phases**. In the first two, clean and adversarial energies stay comparable. In the third, they **diverge**: $\Delta E_\theta(x)$ falls steeply, and at the same moment the robust test error starts to climb. That is **robust overfitting**.
+
+![](phases.png)
+
+> Robust test error (blue, left axis) and delta energy on the training set (green, right axis) for SAT and TRADES. In SAT, overfitting begins exactly when the delta energy drops. In TRADES, the delta energy stays almost flat.
+
+## 🧩 Finding 3: TRADES Is Secretly Aligning Energies
+
+Why does TRADES overfit less? Rewriting its KL-divergence term with energies gives the answer:
+
+$$\text{KL}\big(p(y|x)\,\|\,p(y|x^*)\big) = \mathbb{E}_{k \sim p(y|x)}\big[E_\theta(x^*, k) - E_\theta(x, k)\big] + \underbrace{E_\theta(x) - E_\theta(x^*)}_{\text{marginal term}}$$
+
+The marginal term is exactly the delta energy. So TRADES pushes the adversarial energy down **relative to a fixed reference, the natural energy**, which keeps the two aligned. It was never designed to fight overfitting, but this is why it does.
+
+## 🌊 Finding 4: Better Robust Models Have Smoother Energy Landscapes
+
+Looking at state-of-the-art robust models from RobustBench, a clear trend appears: **the more robust the model, the closer its delta energies are to zero**, and the tighter their spread. Robustness goes hand in hand with an energy landscape that barely changes in the neighborhood of real data.
+
+![](smoothness.png)
+
+> Delta energies of natural vs. adversarial inputs for state-of-the-art robust models, with their robust accuracy on top. As robust accuracy grows from 49% to 71%, the distributions concentrate around zero.
+
+## 🛠️ What We Propose: Weighted Energy Adversarial Training (WEAT)
+
+Energy also explains which samples matter. Excluding **high-energy** samples that are correctly classified from adversarial training hurts robustness about as much as excluding misclassified ones, and most misclassified samples have high energy anyway. **Low-energy samples, on the other hand, tend to overfit.**
+
+So WEAT simply **weights each sample's loss by its energy**, giving more weight to high-energy samples (energy close to zero) and quickly down-weighting low-energy ones:
+
+$$w(x) = \frac{1}{\log\big(1 + \exp(|E_\theta(x)|)\big)}$$
+
+The weight is computed on the natural image and detached from the computational graph, so the model cannot cheat by changing its energies. Because the marginal energy does not depend on labels, no burn-in period is needed. We use it in two variants: **WEAT<sub>adv</sub>** (cross-entropy on adversarial images) and **WEAT<sub>nat</sub>** (TRADES-style, cross-entropy on natural images), both with a weighted KL term.
+
+## 📊 Results at a Glance
+
+Robust accuracy under AutoAttack (%, ResNet-18, $\epsilon = 8/255$):
+
+| Method | CIFAR-10 | CIFAR-100 | SVHN | Tiny-ImageNet |
+|---|---|---|---|---|
+| SAT | 45.37 | 20.99 | 44.87 | 16.46 |
+| TRADES | 49.46 | 24.29 | 48.13 | 17.24 |
+| MAIL-TRADES | 49.42 | 24.24 | 47.48 | 17.03 |
+| **WEAT<sub>adv</sub>** | **49.75** | **25.63** | **49.60** | **18.45** |
+
+WEAT matches the state of the art on CIFAR-10 and SVHN and goes beyond it on CIFAR-100 and Tiny-ImageNet, at no extra computational cost. WEAT<sub>nat</sub> trades a little robustness for the best clean accuracy (59.07% on CIFAR-100).
+
+## 🎨 Bonus: Robust Classifiers Can Generate Images
+
+Robust classifiers can also generate images by descending their energy with Langevin dynamics. We found that models differ a lot in how "intensely" they generate, and that where the sampling chain starts matters a lot. Starting the chain from **class-wise principal components** (which already carry the coarse, low-frequency structure of the class) and adding momentum lets a robust classifier reach an Inception Score of **8.97** and an FID of **30.74** on CIFAR-10, without ever being trained to generate.
+
+![](generation.jpg)
+
+> Top: samples from different robust classifiers, with their robust accuracy. Bottom: the same classifier started from random noise, from a Gaussian per class, and from our PCA initialization.
+
+## 💡 Takeaway
+
+- Attacks **bend** the energy landscape: untargeted attacks make images look *more* likely to the model, targeted ones *less* likely.
+- Robust overfitting is visible as **natural and adversarial energies drifting apart**; TRADES avoids it because it keeps them aligned.
+- **Smoother energy means more robustness**, and weighting samples by energy (WEAT) turns this insight into a training rule.
+
+---
+
+*This blog is based on the work from the following research paper:*
+
+> [Mirza Mujtaba Hussain, et al. "**Shedding More Light on Robust Classifiers Under the Lens of Energy-Based Models.**" *European Conference on Computer Vision. 2024.*](https://arxiv.org/pdf/2407.06315) · [Code](https://github.com/OmnAI-Lab/Robust-Classifiers-under-the-lens-of-EBM)

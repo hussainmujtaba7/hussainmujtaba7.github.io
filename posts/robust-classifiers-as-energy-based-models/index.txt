@@ -1,0 +1,88 @@
+---
+title: "Robust Classifiers as Energy-Based Models: An Overview"
+date: "December 2026"
+category: "Research"
+series: "Robust Classifiers as Energy-Based Models"
+part: "0"
+readtime: "4 min read"
+excerpt: "Every classifier is secretly an energy-based model. A short series on how this view helps us understand adversarial training, train more stable robust models, and defend vision-language models at test time."
+---
+
+My research rests on one simple idea: **every classifier secretly defines an energy-based model**. Looking at a robust classifier through its energy explains a lot about how adversarial training works, why it breaks, and how to defend a model at test time without retraining it.
+
+This series walks through my research in three short posts, one per paper. This post sets up the background and the notation that all three share.
+
+## 🔍 What Are Adversarial Examples?
+
+![](example.png)
+<small>Credit: [savan77.github.io](https://savan77.github.io/blog/imagenet_adv_examples.html)</small>
+
+Adversarial examples are inputs that have been slightly modified to fool a model into making a wrong prediction, even though the change is imperceptible to humans. Given an input image $x$, we build an adversarial example $x^*$ by adding a small perturbation:
+
+$$x^* = x + \delta, \quad \text{where } \|\delta\| \leq \epsilon$$
+
+## 🛡️ What Is Adversarial Training?
+
+Adversarial training (AT) makes a model robust by **training it on adversarial examples** instead of only clean inputs. It is written as a min-max problem:
+
+$$\min_{\theta} \mathbb{E}_{(x, y) \sim \mathcal{D}} \left[ \max_{\|\delta\| \leq \epsilon} L(f_\theta(x + \delta), y) \right]$$
+
+The inner max (the attack) is solved either with **one fast gradient step** (single-step AT, e.g. FGSM) or with **several projected gradient steps** (multi-step AT, e.g. PGD), which is stronger but slower. AT is still the most effective defense we have, yet its progress has largely plateaued, and we understand surprisingly little about what it actually does to a model.
+
+## 🧠 Energy-Based Models in One Minute
+
+**Energy-Based Models (EBMs)** assign a scalar **energy** to every input instead of a probability. **Lower energy means more plausible**, higher energy means less plausible:
+
+$$p_\theta(x) = \frac{e^{-E_\theta(x)}}{Z_\theta}$$
+
+The normalising constant $Z_\theta$ is intractable, but for most of what we do we never need it: comparing energies is enough. In one sentence: *a sample is more likely, from the model's point of view, if it has lower energy.*
+
+## ⚡ Interpreting a Classifier as an EBM
+
+![](jem.png)
+<small>Credit: [wgrathwohl.github.io](https://wgrathwohl.github.io/JEM/)</small>
+
+Any classifier can be read as an EBM directly from its logits, with no extra training. For a sample $x$ with label $y$, the **marginal energy** and the **joint energy** are:
+
+$$E_\theta(x) = -\log \sum_k \exp\big(f_\theta(x)[k]\big), \qquad E_\theta(x, y) = -f_\theta(x)[y]$$
+
+This gives a new reading of the cross-entropy loss: it is simply the **gap between the two energies**.
+
+$$L_{\text{CE}}(x, y) = E_\theta(x, y) - E_\theta(x)$$
+
+The loss is zero exactly when the two energies coincide. This one identity is the starting point of everything in the series.
+
+## 🧭 The Series in Three Steps
+
+| Part | Question | One-line answer |
+|---|---|---|
+| [1. Understanding](post.html?slug=shedding-more-light-on-robust-classifiers) | What does adversarial training do to a model's energy? | Attacks bend the energy landscape, robust models smooth it, and overfitting shows up as natural and adversarial energies drifting apart. |
+| [2. Training](post.html?slug=understanding-adversarial-training) | Can energy diagnose and fix overfitting? | Both catastrophic and robust overfitting leave a clear mark in the delta energy, and regularizing it (DER) keeps training stable. |
+| [3. Test-time defense](post.html?slug=vlm-energy-guided-test-time-defense) | Can energy defend a model without retraining it? | Lowering the input's energy at test time (ET3) makes CLIP and LLaVA much harder to fool, with a provable guarantee. |
+
+The common thread: **a robust classifier's energy is not just a curiosity, it is a signal you can measure, regularize and optimize.**
+
+## 📐 Notation Used Across the Series
+
+| Symbol | Meaning |
+|---|---|
+| $f_\theta(x)[k]$ | logit of class $k$ for input $x$ |
+| $x^*$ | adversarial version of $x$ |
+| $E_\theta(x)$ | marginal energy (how plausible $x$ looks to the model) |
+| $E_\theta(x, y)$ | joint energy (minus the logit of class $y$) |
+| $\Delta E_\theta(x)$ | delta energy, $E_\theta(x) - E_\theta(x^*)$ |
+| SAT / TRADES | standard AT / AT with a KL-divergence term |
+
+Each post follows the same structure: **the question**, **what we found**, **what we propose**, **results at a glance** and **the takeaway**. Each one can be read on its own, but they make the most sense in order.
+
+---
+
+*This series is based on the following research papers:*
+
+> [Mirza Mujtaba Hussain, et al. "**Shedding More Light on Robust Classifiers Under the Lens of Energy-Based Models.**" *European Conference on Computer Vision. 2024.*](https://arxiv.org/pdf/2407.06315)
+>
+> [Mirza Mujtaba Hussain, et al. "**Understanding Adversarial Training with Energy-based Models.**" *arXiv preprint. 2025.*](https://arxiv.org/abs/2505.22486)
+>
+> [Mirza Mujtaba Hussain, et al. "**A Provable Energy-Guided Test-Time Defense Boosting Adversarial Robustness of Large Vision-Language Models.**" *Conference on Computer Vision and Pattern Recognition. 2026.*](https://arxiv.org/abs/2603.26984)
+>
+> [Grathwohl, Will, et al. "**Your Classifier is Secretly an Energy Based Model and You Should Treat it Like One.**" *International Conference on Learning Representations. 2020.*](https://arxiv.org/abs/1912.03263)

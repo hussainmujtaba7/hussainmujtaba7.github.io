@@ -128,8 +128,79 @@
       .catch(function (err) { console.error('Math rendering failed:', err); });
   }
 
+  /* ── Series navigation (generated from data/posts.json) ─ */
+  function findSeries(entries) {
+    return (entries || []).filter(function (e) {
+      return e.parts && e.parts.some(function (p) { return p.slug === slug; });
+    })[0];
+  }
+
+  function seriesNav(entry) {
+    var nav = document.createElement('nav');
+    nav.className = 'series-nav';
+    nav.setAttribute('aria-label', 'Series: ' + entry.title);
+    var heading = document.createElement('p');
+    heading.className = 'series-nav-title';
+    heading.textContent = 'Series · ' + entry.title;
+    var list = document.createElement('ol');
+    entry.parts.forEach(function (part) {
+      var item = document.createElement('li');
+      var label = document.createElement('span');
+      label.className = 'series-label';
+      label.textContent = part.label;
+      var node;
+      if (part.slug === slug) {
+        node = document.createElement('strong');
+        item.setAttribute('aria-current', 'page');
+      } else {
+        node = document.createElement('a');
+        node.href = 'post.html?slug=' + encodeURIComponent(part.slug);
+      }
+      node.textContent = part.title;
+      item.appendChild(label);
+      item.appendChild(node);
+      list.appendChild(item);
+    });
+    nav.appendChild(heading);
+    nav.appendChild(list);
+    return nav;
+  }
+
+  function seriesPager(entry) {
+    var i = entry.parts.findIndex(function (p) { return p.slug === slug; });
+    var pager = document.createElement('nav');
+    pager.className = 'series-pager';
+    pager.setAttribute('aria-label', 'Previous and next in series');
+    [[entry.parts[i - 1], 'prev'], [entry.parts[i + 1], 'next']].forEach(function (pair) {
+      var part = pair[0];
+      if (!part) { pager.appendChild(document.createElement('span')); return; }
+      var a = document.createElement('a');
+      a.className = pair[1];
+      a.href = 'post.html?slug=' + encodeURIComponent(part.slug);
+      var small = document.createElement('span');
+      small.textContent = pair[1] === 'prev' ? '← Previous · ' + part.label : 'Next · ' + part.label + ' →';
+      var title = document.createElement('strong');
+      title.textContent = part.title;
+      a.appendChild(small);
+      a.appendChild(title);
+      pager.appendChild(a);
+    });
+    return pager;
+  }
+
+  function addSeries(entries) {
+    var entry = findSeries(entries);
+    if (!entry) return;
+    body.parentNode.insertBefore(seriesNav(entry), body);
+    body.parentNode.insertBefore(seriesPager(entry), body.nextSibling);
+  }
+
   /* ── Go ───────────────────────────────────────────────── */
   if (!slug) return fail('No post specified. Return to the blog index.');
+
+  var seriesData = fetch('data/posts.json')
+    .then(function (res) { return res.ok ? res.json() : []; })
+    .catch(function () { return []; });
 
   fetch('posts/' + slug + '/index.txt')
     .then(function (res) {
@@ -143,6 +214,7 @@
       body.innerHTML = marked.parse(post.content);
       loading.style.display = 'none';
       body.style.display = 'block';
+      seriesData.then(addSeries);
       if (/\$|\\\(|\\\[/.test(post.content)) renderMath();
     })
     .catch(function (err) { fail('Could not load post: ' + err.message); });

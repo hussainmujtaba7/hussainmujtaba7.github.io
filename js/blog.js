@@ -16,7 +16,46 @@
     return node;
   }
 
+  function seriesCard(entry) {
+    var card = el('article', 'blog-card series-card');
+    card.setAttribute('role', 'listitem');
+
+    var header = el('div', 'blog-card-header');
+    var metaRow = el('div', 'blog-meta');
+    metaRow.appendChild(el('span', 'blog-date', entry.date));
+    metaRow.appendChild(el('span', 'blog-category', 'Series · ' + entry.parts.length + ' posts'));
+    header.appendChild(metaRow);
+    header.appendChild(el('h2', 'blog-title', entry.title));
+    card.appendChild(header);
+
+    var excerpt = el('div', 'blog-excerpt');
+    excerpt.appendChild(el('p', '', entry.excerpt));
+    card.appendChild(excerpt);
+
+    var list = el('ol', 'series-parts');
+    entry.parts.forEach(function (part) {
+      var item = el('li');
+      var link = el('a');
+      link.href = 'post.html?slug=' + encodeURIComponent(part.slug);
+      link.appendChild(el('span', 'series-label', part.label));
+      link.appendChild(el('span', 'series-title', part.title));
+      link.appendChild(el('span', 'series-time', '~' + part.readtime.replace(' read', '')));
+      item.appendChild(link);
+      list.appendChild(item);
+    });
+    card.appendChild(list);
+
+    var footer = el('div', 'blog-card-footer');
+    var start = el('a', 'read-more-btn', 'Start reading →');
+    start.href = 'post.html?slug=' + encodeURIComponent(entry.parts[0].slug);
+    footer.appendChild(start);
+    footer.appendChild(el('span', 'blog-date', '~' + entry.readtime.replace(' read', '') + ' in total'));
+    card.appendChild(footer);
+    return card;
+  }
+
   function card(post) {
+    if (post.parts) return seriesCard(post);
     var link = el('a', 'blog-card');
     link.href = 'post.html?slug=' + encodeURIComponent(post.slug);
     link.setAttribute('role', 'listitem');

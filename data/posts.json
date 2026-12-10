@@ -1,10 +1,37 @@
 [
   {
-    "slug": "understanding-adversarial-training",
-    "title": "Understanding Adversarial Training with Energy-based Models",
-    "date": "May 2025",
-    "category": "Explainer",
-    "readtime": "5 min read",
-    "excerpt": "Adversarial training is one of the most effective defenses against adversarial examples, but it often suffers from overfitting, making stable training challenging. In this post, we will explore this phenomenon through the lens of energy-based models."
+    "series": "Robust Classifiers as Energy-Based Models",
+    "slug": "robust-classifiers-as-energy-based-models",
+    "title": "Robust Classifiers as Energy-Based Models",
+    "date": "December 2026",
+    "category": "Research",
+    "readtime": "19 min read",
+    "excerpt": "Every classifier is secretly an energy-based model. A short series on how this view helps us understand adversarial training, train more stable robust models, and defend vision-language models at test time.",
+    "parts": [
+      {
+        "slug": "robust-classifiers-as-energy-based-models",
+        "label": "Overview",
+        "title": "Robust Classifiers as Energy-Based Models: An Overview",
+        "readtime": "4 min read"
+      },
+      {
+        "slug": "shedding-more-light-on-robust-classifiers",
+        "label": "Part 1",
+        "title": "Shedding More Light on Robust Classifiers under the Lens of Energy-based Models",
+        "readtime": "5 min read"
+      },
+      {
+        "slug": "understanding-adversarial-training",
+        "label": "Part 2",
+        "title": "Understanding Adversarial Training with Energy-based Models",
+        "readtime": "5 min read"
+      },
+      {
+        "slug": "vlm-energy-guided-test-time-defense",
+        "label": "Part 3",
+        "title": "A Provable Energy-Guided Test-Time Defense for Vision-Language Models",
+        "readtime": "5 min read"
+      }
+    ]
   }
 ]
